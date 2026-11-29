@@ -1,0 +1,66 @@
+* {box-sizing:border-box}
+:root {font-family:"DM Sans",Inter,system-ui,sans-serif;color:#162e2b;background:#f6f8f5;font-size:16px}
+body {margin:0}
+a {color:inherit}
+button,select,input {font:inherit}
+button {cursor:pointer}
+:focus-visible {outline:3px solid #d6572b;outline-offset:4px}
+.skip {position:absolute;transform:translateY(-150%);z-index:2;background:white;padding:1rem}
+.skip:focus {transform:translateY(0)}
+header {background:white;border-bottom:1px solid #dce2dd}
+.nav-wrap,.wrap {width:min(1120px,calc(100% - 56px));margin:auto}
+.nav-wrap {height:70px;display:flex;align-items:center;gap:14px;font-size:.95rem}
+.brand {display:flex;align-items:center;gap:9px;text-decoration:none;font-size:1.4rem;font-weight:800;letter-spacing:-.08em}
+.wave {align-items:center;justify-content:center;gap:3px;display:inline-flex;width:29px;height:29px}
+.wave i {width:4px;background:#176f58;height:11px;border-radius:6px;transform:skew(-10deg)}
+.wave i:nth-child(2) {height:24px}.wave i:nth-child(3) {height:19px}
+.divider {height:18px;width:1px;background:#b8c5bd}
+.home {margin-left:auto;text-underline-offset:4px}
+.hero {border-radius:26px;background:#073d39;color:white;padding:38px 46px;display:flex;justify-content:space-between;align-items:center;gap:24px;margin:32px 0 22px;overflow:hidden}
+.eyebrow {display:inline-flex;align-items:center;gap:9px;font-size:.78rem;font-weight:750;letter-spacing:.14em}
+.rail-symbol {color:#caff9c;font-size:1.65rem;line-height:1}
+h1 {font-size:clamp(2.6rem,5vw,4.65rem);font-weight:590;line-height:1;letter-spacing:-.07em;margin:14px 0}
+.hero-copy p {max-width:420px;line-height:1.5;margin:0;color:#d7e8dc}
+.ticket {color:#173f35;background:#def0b0;width:235px;flex-shrink:0;transform:rotate(4deg);padding:17px 20px;border-radius:12px;font-family:ui-monospace,monospace;box-shadow:5px 7px 0 #032e29}
+.ticket-top,.ticket-base,.ticket-cities,.ticket-line {display:flex;align-items:center;justify-content:space-between}
+.ticket-top {border-bottom:1px dashed #7d9270;padding-bottom:10px;font-size:.66rem}
+.ticket-line {font-size:.7rem;padding-top:12px;gap:6px}
+.track {flex:1;height:2px;border-top:2px dotted #87a476}
+.ticket-cities b {font-size:2.9rem;font-weight:800;letter-spacing:-.09em}
+.ticket-base {font-size:.65rem}
+.grid {display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+.search-card,.coach,.results {padding:28px 30px;border:1px solid #d5dfd6;border-radius:20px;background:#fff}
+.coach {background:#eaf2e4}
+.coach .eyebrow {color:#42633e}
+h2 {margin:0;font-size:1.55rem;line-height:1.2;letter-spacing:-.045em}
+.section-title {display:flex;align-items:center;gap:10px;margin-bottom:23px}
+.icon {display:grid;place-items:center;border-radius:8px;background:#eaf2e4;color:#245741;width:34px;height:34px}
+.stations,.fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fields {margin-top:16px}
+label {font-size:.88rem;font-weight:650;display:flex;flex-direction:column;gap:7px}
+input,select {border:1px solid #afbab1;background:#fff;border-radius:8px;padding:11px 12px;min-height:46px;width:100%;color:#172a24}
+input::placeholder {color:#65756b}
+.hint {font-size:.87rem;color:#4b6056;margin:15px 0 20px}
+.primary,.outline,.text-button,.option {font-weight:650;border-radius:8px;padding:10px 16px;min-height:42px}
+.primary {background:#164f40;border:1px solid #164f40;color:#fff}
+.primary:hover {background:#093a2b}
+.outline,.option {background:white;border:1px solid #a1b39f;color:#174b36}
+.outline:hover,.option:hover {background:#f5faf4}
+.coach h2 {margin:9px 0}
+.coach p,.results p {margin:8px 0 12px;line-height:1.5}
+blockquote {margin:14px 0;font-size:1.1rem;letter-spacing:-.02em;font-weight:650}
+details {border-top:1px solid #bdceb5;margin-top:20px;padding-top:15px}
+details p {font-size:.92rem}
+summary {font-weight:650;cursor:pointer;padding:3px 0}
+.text-button {min-height:32px;border:0;background:none;text-decoration:underline;text-underline-offset:4px;padding:3px 0;color:#1b563b}
+#layout-note {display:block;font-size:.85rem;margin-top:6px}
+.results {margin-top:20px;scroll-margin:16px}
+.train-row {border-top:1px solid #d5dfd6;padding:16px 0;display:grid;grid-template-columns:minmax(120px,1fr) auto auto;gap:20px;align-items:center}
+.train-row h3,.train-row p {margin:0}
+.train-row p {font-size:.88rem;color:#4e6158}
+#booking {border-top:1px solid #cdd9d0;padding-top:18px}
+#booking label {max-width:250px;margin:16px 0}
+footer {color:#52685c;padding:20px 0 44px;font-size:.85rem}
+footer span {padding:0 5px}
+@media(max-width:760px){.grid {grid-template-columns:1fr}.hero {padding:28px}.ticket {width:185px}.ticket-cities b {font-size:2.3rem}}
+@media(max-width:540px){.wrap,.nav-wrap {width:calc(100% - 28px)}.hero {margin-top:16px;padding:24px}.ticket {display:none}.search-card,.coach,.results {padding:21px}.train-row {grid-template-columns:1fr auto}.train-row button {grid-column:1/-1;justify-self:start}.nav-wrap {height:58px}.stations,.fields {gap:10px}}
