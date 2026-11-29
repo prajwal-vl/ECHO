@@ -1,13 +1,39 @@
 (() => {
   'use strict';
 
-  // Content scripts run in an isolated world. Both builds share this exact file.
-  const embedded = !!document.currentScript;
-  const railSandbox = embedded && document.currentScript.dataset.echoSandbox === 'rail';
-  if (document.getElementById('echo-accessibility-assistant')) {
-    window.dispatchEvent(new Event('echo:open'));
+  // The extension's isolated world owns this function for the current document.
+  if (typeof globalThis.__echoOpenAssistant === 'function') {
+    globalThis.__echoOpenAssistant();
     return;
   }
+
+  // Each grammar contains a complete read phrase plus two editable-style templates.
+  // These are deterministic command examples, not free-form translation or ASR models.
+  const lexicon = [
+    ['en-IN', 'English', 'Read page', 'Find {label}', 'Fill {label} with {value}'],
+    ['as-IN', 'অসমীয়া · Assamese', 'পৃষ্ঠাটো পঢ়া', '{label} বিচাৰা', '{label} ত {value} লিখা'],
+    ['bn-IN', 'বাংলা · Bengali', 'পাতাটি পড়ো', '{label} খুঁজে দাও', '{label} ঘরে {value} লেখো'],
+    ['brx-IN', 'बर’ · Bodo', 'बिलाइखौ फराय', '{label} खौ नागिर', '{label} आव {value} लिर'],
+    ['doi-IN', 'डोगरी · Dogri', 'सफा पढ़ो', '{label} तुप्पो', '{label} च {value} लिखो'],
+    ['gu-IN', 'ગુજરાતી · Gujarati', 'પાનું વાંચો', '{label} શોધો', '{label} માં {value} લખો'],
+    ['hi-IN', 'हिन्दी · Hindi', 'पेज पढ़ो', 'ढूँढो {label}', '{label} में {value} भरो'],
+    ['kn-IN', 'ಕನ್ನಡ · Kannada', 'ಪುಟವನ್ನು ಓದಿ', '{label} ಹುಡುಕಿ', '{label} ನಲ್ಲಿ {value} ಬರೆಯಿರಿ'],
+    ['ks-IN', 'کٲشُر · Kashmiri', 'صفحہ پَرِو', '{label} ژھارِو', '{label} منز {value} لِکھِو'],
+    ['kok-IN', 'कोंकणी · Konkani', 'पान वाच', '{label} सोद', '{label} हातूंत {value} बरय'],
+    ['mai-IN', 'मैथिली · Maithili', 'पन्ना पढ़ू', '{label} खोजू', '{label} मे {value} लिखू'],
+    ['ml-IN', 'മലയാളം · Malayalam', 'പേജ് വായിക്കുക', '{label} കണ്ടെത്തുക', '{label} എന്നിടത്ത് {value} എഴുതുക'],
+    ['mni-IN', 'মৈতৈলোন্ · Manipuri', 'লামাই পারো', '{label} থিবিয়ু', '{label} দা {value} ইরো'],
+    ['mr-IN', 'मराठी · Marathi', 'पान वाचा', '{label} शोधा', '{label} मध्ये {value} लिहा'],
+    ['ne-IN', 'नेपाली · Nepali', 'पृष्ठ पढ्नुहोस्', '{label} खोज्नुहोस्', '{label} मा {value} लेख्नुहोस्'],
+    ['or-IN', 'ଓଡ଼ିଆ · Odia', 'ପୃଷ୍ଠା ପଢ଼ନ୍ତୁ', '{label} ଖୋଜନ୍ତୁ', '{label} ରେ {value} ଲେଖନ୍ତୁ'],
+    ['pa-IN', 'ਪੰਜਾਬੀ · Punjabi', 'ਸਫ਼ਾ ਪੜ੍ਹੋ', '{label} ਲੱਭੋ', '{label} ਵਿੱਚ {value} ਲਿਖੋ'],
+    ['sa-IN', 'संस्कृतम् · Sanskrit', 'पृष्ठं पठ', '{label} अन्विष्य', '{label} मध्ये {value} लिख'],
+    ['sat-IN', 'ᱥᱟᱱᱛᱟᱲᱤ · Santali', 'ᱥᱟᱦᱴᱟ ᱯᱟᱲᱦᱟᱣ ᱢᱮ', '{label} ᱥᱮᱸᱫᱽᱨᱟ ᱢᱮ', '{label} ᱨᱮ {value} ᱚᱞ ᱢᱮ'],
+    ['sd-IN', 'سنڌي · Sindhi', 'صفحو پڙهو', '{label} ڳوليو', '{label} ۾ {value} لکو'],
+    ['ta-IN', 'தமிழ் · Tamil', 'பக்கத்தைப் படி', '{label} தேடு', '{label} இல் {value} எழுது'],
+    ['te-IN', 'తెలుగు · Telugu', 'పేజీ చదవండి', '{label} వెతకండి', '{label} లో {value} వ్రాయండి'],
+    ['ur-IN', 'اردو · Urdu', 'صفحہ پڑھیں', '{label} تلاش کریں', '{label} میں {value} لکھیں']
+  ];
 
   const host = document.createElement('div');
   host.id = 'echo-accessibility-assistant';
@@ -34,6 +60,7 @@
       header strong{font-size:18px;flex:1}header button{background:transparent;border-color:#7a7289;color:white}header button:hover{background:#41384f}
       main{padding:16px}.tools,.actions,.quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
       .tools{justify-content:space-between;margin-bottom:14px}
+      .custom{margin:0 0 12px;border:1px solid #cec9d9;border-radius:10px}.custom legend{font-size:14px}.tools select{max-width:175px}
       select{border-radius:7px;background:white;padding:6px;border:1px solid #cec9d9}
       label{font-size:14px}
       input[type=text]{display:block;width:100%;border:1px solid #b8afce;border-radius:9px;padding:10px;margin:5px 0 9px;background:white}
@@ -46,7 +73,13 @@
     <section class="panel" role="dialog" aria-label="ECHO voice assistant" hidden>
       <header><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>ECHO</strong><button type="button" id="close">Close</button></header>
       <main>
-        <div class="tools"><label><span id="lang-label">Language</span> <select id="lang"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select></label><label><input type="checkbox" id="speak"> <span id="sound-label">Read replies</span></label></div>
+        <div class="tools"><label><span id="lang-label">Language</span> <select id="lang"></select></label><label><input type="checkbox" id="speak"> <span id="sound-label">Read replies</span></label></div>
+        <fieldset class="custom" hidden><legend>Custom commands for this tab</legend>
+          <label>Speech locale <input id="custom-locale" type="text" placeholder="fr-FR" maxlength="35"></label>
+          <label>Read phrase <input id="custom-read" type="text" placeholder="Lis la page" maxlength="90"></label>
+          <label>Find phrase with {label} <input id="custom-find" type="text" placeholder="Trouve {label}" maxlength="90"></label>
+          <label>Fill phrase with {label} and {value} <input id="custom-fill" type="text" placeholder="Remplis {label} avec {value}" maxlength="100"></label>
+          <button type="button" id="apply-custom">Apply phrases</button></fieldset>
         <form><label id="cmd-label" for="cmd">Your command</label><input id="cmd" type="text" autocomplete="off" maxlength="240" placeholder="Find a button or read this page"><div class="actions"><button type="button" id="mic" class="primary">Speak</button><button type="submit" id="send">Run command</button><button type="button" id="stop">Stop</button></div></form>
         <div class="quick"><button type="button" id="read">Read page</button><button type="button" id="help">Examples</button></div>
         <p class="status" role="status" aria-live="polite"></p>
@@ -56,6 +89,19 @@
     </section>`;
 
   const $ = (selector) => shadow.querySelector(selector);
+  const locales = new Map(lexicon.map(row => [row[0], row]));
+  const languageSelect = $('#lang');
+  for (const [code, name] of [...lexicon, ['custom', 'Custom language…']]) {
+    const option = document.createElement('option');
+    option.value = code;
+    option.textContent = name;
+    languageSelect.append(option);
+  }
+  let custom;
+  function grammar() {
+    return languageSelect.value === 'custom' ? custom : locales.get(languageSelect.value);
+  }
+  function locale() { return grammar()?.[0] || 'en-IN'; }
   let recognition;
   let pending;
   let revision = 0;
@@ -68,7 +114,7 @@
     if ($('#speak').checked && 'speechSynthesis' in window) {
       speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(message);
-      utterance.lang = $('#lang').value;
+      utterance.lang = locale();
       speechSynthesis.speak(utterance);
     }
   }
@@ -159,31 +205,74 @@
     if (!clean(value) || clean(value).length > 120 || sensitive.test(value)) {
       throw new Error(local('Use a short, non-sensitive field value.', 'छोटा, गैर-संवेदनशील मान दें।'));
     }
-    return {operation: 'fill', target, original: resolve(fields(), target), value: clean(value)};
+    const original = resolve(fields(), target);
+    return {target, original, originalLabel: norm(label(original)), value: clean(value)};
   }
-  const cities = {दिल्ली: 'Delhi', जयपुर: 'Jaipur', मुंबई: 'Mumbai', पुणे: 'Pune', बेंगलुरु: 'Bengaluru', चेन्नई: 'Chennai'};
-  function city(name) { return cities[clean(name)] || clean(name); }
-  function makePlan(steps, message) {
-    pending = {steps, url: location.href, expires: Date.now() + 60000};
+  function makePlan(step, message) {
+    pending = {step, url: location.href, expires: Date.now() + 60000};
     setStatus(message + '\n' + local('Approve this plan once within 60 seconds.', '60 सेकंड के अंदर इस योजना को एक बार अनुमति दें।'));
     $('.approval').hidden = false;
     $('#approve').focus();
   }
   function examples() {
-    const commands = hi() ? ['पेज पढ़ो', 'ढूँढो From', 'From में Delhi भरो'] : ['Read page', 'Find Search trains', 'Fill From with Delhi'];
-    if (railSandbox) commands.push(local('Search trains from Delhi to Jaipur', 'दिल्ली से जयपुर तक ट्रेन खोजो'));
+    const selected = grammar();
+    if (!selected) { setStatus('Enter a locale and three command phrases, then select Apply phrases.'); return; }
+    const exampleField = fields().find(el => label(el));
+    const sample = exampleField ? label(exampleField) : 'Search';
+    const commands = selected.slice(2).map(pattern => pattern.replace('{label}', sample).replace('{value}', 'example'));
     setStatus(commands.join('\n'));
+  }
+  function templateMatch(pattern, command) {
+    const slots = [];
+    const source = clean(pattern).split(/(\{label\}|\{value\})/).map(part => {
+      if (part === '{label}' || part === '{value}') {
+        slots.push(part.slice(1,-1));
+        return '(.+?)';
+      }
+      return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('');
+    const match = new RegExp('^' + source + '$', 'iu').exec(command);
+    return match ? Object.fromEntries(slots.map((slot,i) => [slot,match[i+1]])) : null;
+  }
+  function applyCustom() {
+    reset();
+    try {
+      const code = Intl.getCanonicalLocales($('#custom-locale').value.trim())[0];
+      const read = clean($('#custom-read').value);
+      const find = clean($('#custom-find').value);
+      const fill = clean($('#custom-fill').value);
+      const placeholders = pattern => (pattern.match(/\{[^}]*\}/g) || []).sort().join(' ');
+      if (!code || !read || placeholders(read) || placeholders(find) !== '{label}' ||
+          placeholders(fill) !== '{label} {value}' || !find.replace('{label}', '').trim() ||
+          !fill.replace(/\{label\}|\{value\}/g, '').trim()) throw Error();
+      custom = [code,'Custom',read,find,fill];
+      examples();
+    } catch {
+      setStatus('Use a valid speech locale and include each indicated placeholder exactly once. Include a command word in each phrase.');
+    }
   }
   function run(raw) {
     reset();
-    const cmd = clean(raw).replace(/[.!?।]+$/, '');
+    let cmd = clean(raw).replace(/[.!?।؟۔]+$/, '');
     if (!cmd) { examples(); return; }
     try {
+      const selected = grammar();
+      if (selected) {
+        if (norm(cmd) === norm(selected[2])) { readPage(); return; }
+        const fillMatch = templateMatch(selected[4], cmd);
+        const findMatch = fillMatch ? null : templateMatch(selected[3], cmd);
+        if (fillMatch) {
+          const step = fieldStep(fillMatch.label, fillMatch.value);
+          makePlan(step, local('Enter ', 'दर्ज करें: ') + '“' + step.value + '” → ' + label(step.original));
+          return;
+        }
+        if (findMatch) cmd = 'Find ' + findMatch.label;
+      }
       if (/^(stop|cancel|रुको|रोकें|रोक दो)$/i.test(cmd)) { cancel(); return; }
       if (/^(help|examples|मदद)$/i.test(cmd)) { examples(); return; }
       if (/^(read( (this|the))?( page)?|पेज पढ़ो|पेज पढ़ें|पृष्ठ पढ़ें|यह पेज पढ़ो)$/i.test(cmd)) { readPage(); return; }
       const find = cmd.match(/^(?:find|focus|locate|ढूँढो|खोजें)\s+(.+)$/i);
-      if (find && !(railSandbox && /^find(?: for)? trains? from /i.test(cmd))) {
+      if (find) {
         const el = resolve(controls(), find[1]);
         el.focus({preventScroll: true});
         el.scrollIntoView({block:'center', behavior:'instant'});
@@ -193,16 +282,7 @@
       const fill = cmd.match(/^(?:fill|set)\s+(.+?)\s+(?:with|to)\s+(.+)$/i) || cmd.match(/^(.+?)\s+में\s+(.+?)\s+(?:भरो|भरें)$/);
       if (fill) {
         const step = fieldStep(fill[1], fill[2]);
-        makePlan([step], local('Enter ', 'दर्ज करें: ') + '“' + step.value + '” → ' + label(step.original));
-        return;
-      }
-      const route = cmd.match(/^(?:search|find|show)(?: for)? trains? from (.+?) to (.+)$/i) ||
-        cmd.match(/^(.+?)\s+से\s+(.+?)\s+(?:तक\s+)?(?:की\s+)?ट्रेन(?:ें)?\s+(?:खोजो|खोजें|दिखाओ)$/);
-      if (route && railSandbox) {
-        const from = fieldStep(['From','Origin','Departure','Departure station'], city(route[1]));
-        const to = fieldStep(['To','Destination','Arrival','Arrival station'], city(route[2]));
-        const search = {operation:'search', target:'Search trains', original:resolve(controls(), 'Search trains')};
-        makePlan([from,to,search], local('Fill the route and search the demo timetable.', 'मार्ग भरें और डेमो समय सारणी में खोजें।') + '\n' + from.value + ' → ' + to.value);
+        makePlan(step, local('Enter ', 'दर्ज करें: ') + '“' + step.value + '” → ' + label(step.original));
         return;
       }
       setStatus(local('I did not recognize that command. Choose Examples to see supported phrases.', 'यह आदेश समझ में नहीं आया। समर्थित आदेश देखने के लिए उदाहरण चुनें।'));
@@ -213,11 +293,6 @@
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(el, text);
     el.dispatchEvent(new Event('input', {bubbles:true}));
     el.dispatchEvent(new Event('change', {bubbles:true}));
-  }
-  const resultsSelector = '[role="status"][aria-label*="result" i],[role="region"][aria-label*="result" i]';
-  function evidence() {
-    return [...document.querySelectorAll(resultsSelector)].filter(visible)
-      .map(el => clean(el.textContent)).filter(Boolean).join(' · ').slice(0, 500);
   }
   const wait = ms => new Promise(done => setTimeout(done, ms));
   async function approve() {
@@ -230,47 +305,30 @@
       return;
     }
     const current = ++revision;
-    let recovered = false;
-    const verified = [];
+    const {step} = plan;
     try {
-      for (const step of plan.steps) {
-        if (current !== revision) return;
-        if (location.href !== plan.url) throw new Error(local('The page changed. Repeat the command.', 'पेज बदल गया। आदेश दोहराएँ।'));
-        const el = resolve(step.operation === 'fill' ? fields() : controls(), step.target);
-        if (el !== step.original && norm(label(el)) !== norm(label(step.original)) && step.original.isConnected) {
-          throw new Error(local('The target changed. Review a fresh plan.', 'लक्ष्य बदल गया। नई योजना की समीक्षा करें।'));
-        }
-        if (el !== step.original) recovered = true;
-        if (step.operation === 'fill') {
-          fillField(el, step.value);
-          await wait(50);
-          if (current !== revision) return;
-          const fresh = resolve(fields(),step.target);
-          if (fresh.value !== step.value) throw new Error(local('The input did not keep the requested value.', 'फ़ील्ड में मान की पुष्टि नहीं हुई।'));
-          verified.push(label(fresh) + ' = ' + fresh.value);
-        } else {
-          if (!railSandbox || !el.matches('button,input[type=submit]')) throw new Error(local('Search is available in the rail demo.', 'खोज रेल डेमो में उपलब्ध है।'));
-          const before = evidence();
-          el.click();
-          let after = evidence();
-          for (let count = 0; count < 15 && (!after || after === before); count++) {
-            await wait(100);
-            if (current !== revision) return;
-            after = evidence();
-          }
-          if (!after || after === before) throw new Error(local('Search was sent. I could not verify a change in the results.', 'खोज भेजी गई। परिणाम में बदलाव की पुष्टि नहीं हुई।'));
-          verified.push(after.slice(0, 190));
-        }
+      const el = resolve(fields(), step.target);
+      if (norm(label(el)) !== step.originalLabel) {
+        throw new Error(local('The target changed. Review a fresh plan.', 'लक्ष्य बदल गया। नई योजना की समीक्षा करें।'));
+      }
+      const recovered = el !== step.original;
+      fillField(el, step.value);
+      await wait(50);
+      if (current !== revision) return;
+      const fresh = resolve(fields(), step.target);
+      if (location.href !== plan.url || fresh.value !== step.value) {
+        throw new Error(local('The input did not keep the requested value.', 'फ़ील्ड में मान की पुष्टि नहीं हुई।'));
       }
       setStatus((recovered ? local('Recovered the moved control by its label.\n', 'बदले हुए नियंत्रण को नाम से फिर खोजा।\n') : '') +
-        local('Verified on the page:\n', 'पेज पर पुष्टि हुई:\n') + verified.join('\n'));
+        local('Verified on the page:\n', 'पेज पर पुष्टि हुई:\n') + label(fresh) + ' = ' + fresh.value);
     } catch (error) {
-      if (current === revision) setStatus((verified.length ? local('Completed: ', 'पूरा हुआ: ') + verified.join(' · ') + '\n' : '') + error.message);
+      if (current === revision) setStatus(error.message);
     }
   }
   function listen() {
     if (recognition) { stopListening(); return; }
     reset();
+    if (!grammar()) { examples(); return; }
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech) {
       setStatus(local('Speech input is unavailable in this browser. Type a command below Language.', 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। अपना आदेश लिखें।'));
@@ -278,7 +336,7 @@
       return;
     }
     const active = new Speech();
-    active.lang = $('#lang').value;
+    active.lang = locale();
     active.interimResults = false;
     active.continuous = false;
     active.onresult = event => {
@@ -309,7 +367,8 @@
   }
   function languageChanged() {
     reset();
-    host.lang = $('#lang').value;
+    host.lang = hi() ? 'hi' : 'en';
+    $('.custom').hidden = languageSelect.value !== 'custom';
     for (const [id, english, hindi] of [
       ['lang-label', 'Language', 'भाषा'], ['sound-label', 'Read replies', 'जवाब सुनें'],
       ['cmd-label', 'Your command', 'आपका आदेश'], ['mic', 'Speak', 'बोलें'],
@@ -334,7 +393,8 @@
   $('#read').addEventListener('click', () => run('read page'));
   $('#help').addEventListener('click', () => { reset(); examples(); });
   $('#mic').addEventListener('click', listen);
-  $('#lang').addEventListener('change', languageChanged);
+  $('#lang').addEventListener('change', () => { languageChanged(); examples(); });
+  $('#apply-custom').addEventListener('click', applyCustom);
   $('#stop').addEventListener('click', cancel);
   $('#cancel').addEventListener('click', cancel);
   $('#approve').addEventListener('click', approve);
@@ -345,15 +405,7 @@
     if (opened && event.key === 'Escape') { cancel(); close(); }
   },true);
   window.addEventListener('pagehide', reset);
-  window.addEventListener('echo:open', open);
-  if (embedded) {
-    window.addEventListener('echo:suggest', event => {
-      if (typeof event.detail !== 'string') return;
-      open();
-      $('#cmd').value = event.detail.slice(0, 240);
-      run($('#cmd').value);
-    });
-  }
+  globalThis.__echoOpenAssistant = open;
   languageChanged();
-  if (!embedded) open();
+  open();
 })();

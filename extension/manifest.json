@@ -1,10 +1,24 @@
 {
   "manifest_version": 3,
   "name": "ECHO · Voice Accessibility",
-  "description": "Read a page, find a control, or fill a text field using English or Hindi voice commands.",
-  "version": "0.1.0",
-  "permissions": ["activeTab", "scripting"],
-  "action": {"default_title": "Open ECHO on this page"},
-  "background": {"service_worker": "worker.js"},
-  "commands": {"_execute_action": {"suggested_key": {"default": "Alt+Shift+E"}, "description": "Open ECHO"}}
+  "description": "Read page outlines, find controls and fill text fields with multilingual voice or typed commands.",
+  "version": "0.2.0",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_title": "Open ECHO on this page"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+E"
+      },
+      "description": "Open ECHO"
+    }
+  }
 }
