@@ -18,6 +18,14 @@ Open [the landing page](http://localhost:3000). The app requires no API keys, ac
 
 ## Try it in under a minute
 
+For interactive city dictation, open [the practice form](http://localhost:3000/practice.html)
+in Edge or Chrome. Start the assistant, select a language, select Speak and allow the microphone.
+Say a city and select Finish dictation. Review the transcript and approve the field change.
+The practice form records up to 30 seconds per turn and sends the audio to a local whisper.cpp
+CPU server through nginx. First startup downloads the multilingual base model into the
+Compose volume. Later starts reuse it. This path requires no API key. For startup diagnostics
+run `docker compose logs speech`. The extension on other websites uses browser speech recognition.
+
 1. On the landing page, select **See demo** to play the captioned walkthrough.
 2. To try the extension yourself, install it below and open a normal website.
 3. Select **Examples** to see commands for your language. Find a labelled control or fill a supported field, review the plan, then approve or cancel.
