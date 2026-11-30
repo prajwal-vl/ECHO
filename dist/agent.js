@@ -57,7 +57,13 @@
       .bars i{width:3px;height:9px;border-radius:2px;background:currentColor}.bars i:nth-child(2){height:17px}.bars i:nth-child(3){height:22px}.bars i:nth-child(4){height:13px}
       .panel{width:min(360px,calc(100vw - 32px));background:#fbfaff;border:1px solid #d5cfe3;border-radius:20px;box-shadow:0 12px 64px #281b4538;overflow:auto;max-height:calc(100dvh - 32px);text-align:left}
       header{display:flex;align-items:center;gap:11px;background:#282038;color:white;padding:16px}
+      header{position:sticky;top:0;z-index:1;cursor:grab;touch-action:none;user-select:none}
       header strong{font-size:18px;flex:1}header button{background:transparent;border-color:#7a7289;color:white}header button:hover{background:#41384f}
+      .panel{max-width:calc(100vw - 16px);box-shadow:0 2px 5px #211a3026,0 12px 34px #211a303b}
+      .panel.moving{box-shadow:0 4px 9px #211a3024,0 22px 48px #211a3055}
+      .moving header{cursor:grabbing}
+      .panel.compact{height:auto!important;width:245px!important}.compact main,.compact #size{display:none}
+      #size{position:sticky;bottom:0;float:right;margin:0 5px 4px 0;padding:2px 8px;cursor:nwse-resize;touch-action:none}
       main{padding:16px}.tools,.actions,.quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
       .tools{justify-content:space-between;margin-bottom:14px}
       .custom{margin:0 0 12px;border:1px solid #cec9d9;border-radius:10px}.custom legend{font-size:14px}.tools select{max-width:175px}
@@ -67,13 +73,48 @@
       .quick{margin:12px 0}.quick button{font-size:14px}
       .status{color:#392f4f;font-size:15px;white-space:pre-line;overflow-wrap:anywhere;margin:0;padding:12px;border-left:3px solid #997edf;background:#f0ebf8;border-radius:4px}
       .approval{margin-top:10px}.foot{font-size:13px;color:#544963;margin:12px 0 0}
+      .panel.railmode{width:min(390px,calc(100vw - 32px))}
+      .trip-title{display:flex;align-items:center;gap:8px;font-weight:650;margin:0 0 12px}
+      .tag{font-size:12px;letter-spacing:.06em;background:#213d7a;color:white;border-radius:6px;padding:2px 7px}
+      .steps{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px}
+      .steps li{display:grid;grid-template-columns:22px 62px 1fr;align-items:center;gap:6px;padding:7px 9px;border:1px solid #e2ddeb;border-radius:10px;background:white;font-size:14px}
+      .steps li b{font-weight:600;color:#4a4060}.steps li span.v{color:#181726;overflow-wrap:anywhere}.steps li span.v:empty::before{content:'—';color:#9a93a8}
+      .steps li i{width:18px;height:18px;border-radius:50%;border:2px solid #c9c2d8;display:grid;place-items:center;font-style:normal;font-size:11px;color:white}
+      .steps li.done i{background:#2f7d4f;border-color:#2f7d4f}.steps li.done i::before{content:'✓'}
+      .steps li.current{border-color:#7151d8;box-shadow:0 0 0 2px #7151d833}.steps li.current i{border-color:#7151d8;background:#efeaff}
+      .voice{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+      .talk{display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:40px;background:#34265b;color:white;border-color:#34265b;font-weight:650}
+      .talk:hover{background:#483375;color:white}.talk[aria-pressed=true]{background:#b3261e;border-color:#b3261e}
+      .talk .dot{width:10px;height:10px;border-radius:50%;background:#c5b2ff}
+      .talk[aria-pressed=true] .dot{background:white;animation:pulse 1.1s ease-in-out infinite}
+      @keyframes pulse{50%{transform:scale(1.6);opacity:.5}}
+      @media(prefers-reduced-motion:reduce){.talk .dot{animation:none!important}}
+      .talk-state{font-size:13px;color:#544963}.talk-state.listening{color:#b3261e;font-weight:600}
+      .heard{min-height:1.4em;margin:0 0 8px;font-size:14px;color:#544963;font-style:italic}
+      .say{margin:0;padding:12px;border-left:3px solid #213d7a;background:#eef2fb;border-radius:4px;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+      .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.chips:empty{display:none}
+      .chips button{font-size:14px;padding:6px 10px;border-radius:20px;background:#f3efff}
+      .trip-form{display:flex;gap:6px;margin:12px 0 0}.trip-form input{flex:1;margin:0}
+      .trip-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
       @media(max-width:460px){:host{right:12px;bottom:12px}.panel{max-height:calc(100dvh - 24px)}}
     </style>
     <button type="button" class="orb" aria-expanded="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Open ECHO</button>
     <section class="panel" role="dialog" aria-label="ECHO voice assistant" hidden>
-      <header><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>ECHO</strong><button type="button" id="close">Close</button></header>
+      <header tabindex="0" title="Drag to move, or use arrow keys"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>ECHO</strong><button type="button" id="compact" aria-label="Minimize" title="Minimize">−</button><button type="button" id="close">Close</button></header>
       <main>
         <div class="tools"><label><span id="lang-label">Language</span> <select id="lang"></select></label><label><input type="checkbox" id="speak"> <span id="sound-label">Read replies</span></label></div>
+        <section class="trip" hidden aria-label="IRCTC train search">
+          <p class="trip-title"><span class="tag">IRCTC</span><span id="trip-heading">Train search by voice</span></p>
+          <ol class="steps" id="steps"></ol>
+          <div class="voice"><button type="button" id="talk" class="talk" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="talk-label">Start talking</span></button><span id="talk-state" class="talk-state">Microphone off</span></div>
+          <p class="heard" id="heard" aria-live="polite"></p>
+          <p class="say" id="say" role="status" aria-live="polite"></p>
+          <div class="chips" id="chips"></div>
+          <form class="trip-form" id="trip-form"><input id="trip-input" type="text" autocomplete="off" maxlength="200" aria-label="Type your answer" placeholder="Or type: Bangalore to Kerala tomorrow"><button type="submit" id="trip-send">Send</button></form>
+          <div class="trip-actions"><button type="button" id="trip-search" class="primary">Search trains</button><button type="button" id="trip-reset">Start over</button><button type="button" id="trip-tools" aria-expanded="false">More tools</button></div>
+          <p class="foot" id="trip-note">Hands-free: after each answer ECHO listens again. Say “stop” to pause, “change from” to fix a station.</p>
+        </section>
+        <div class="generic">
         <fieldset class="custom" hidden><legend>Custom commands for this tab</legend>
           <label>Speech locale <input id="custom-locale" type="text" placeholder="fr-FR" maxlength="35"></label>
           <label>Read phrase <input id="custom-read" type="text" placeholder="Lis la page" maxlength="90"></label>
@@ -85,10 +126,61 @@
         <p class="status" role="status" aria-live="polite"></p>
         <div class="actions approval" hidden><button type="button" id="approve" class="primary">Approve once</button><button type="button" id="cancel">Cancel</button></div>
         <p class="foot" id="privacy">Voice uses your browser’s speech service and may send audio to its provider. Typing works offline.</p>
+        </div>
       </main>
+      <button id="size" type="button" aria-label="Resize panel" title="Drag to resize, or use arrow keys">◢</button>
     </section>`;
 
   const $ = (selector) => shadow.querySelector(selector);
+  const panel = $('.panel');
+  function place(x,y) {
+    const rect = host.getBoundingClientRect();
+    host.style.left = Math.max(8,Math.min(x,innerWidth-rect.width-8))+'px';
+    host.style.top = Math.max(8,Math.min(y,innerHeight-rect.height-8))+'px';
+    host.style.right = host.style.bottom = 'auto';
+  }
+  function fit() {
+    if (!host.style.left || panel.hidden) return;
+    const rect=host.getBoundingClientRect();
+    place(rect.left,rect.top);
+  }
+  new ResizeObserver(fit).observe(panel);
+  window.addEventListener('resize',fit);
+  function adjust(rect,dx,dy,resize) {
+    if (resize) {
+      panel.style.width=Math.max(250,Math.min(rect.width+dx,innerWidth-rect.left-8))+'px';
+      panel.style.height=Math.max(145,Math.min(rect.height+dy,innerHeight-rect.top-8))+'px';
+      fit();
+    } else place(rect.left+dx,rect.top+dy);
+  }
+  for(const [handle,resize] of [[$('header'),false],[$('#size'),true]]) {
+    let drag;
+    handle.onpointerdown=e=>{
+      if(e.button!==0 || (!resize && e.target.closest('button'))) return;
+      const rect=panel.getBoundingClientRect();
+      place(rect.left,rect.top);
+      drag={rect,x:e.clientX,y:e.clientY,id:e.pointerId};
+      handle.setPointerCapture(e.pointerId);
+      panel.classList.add('moving');e.preventDefault();
+    };
+    handle.onpointermove=e=>{
+      if(drag?.id===e.pointerId) adjust(drag.rect,e.clientX-drag.x,e.clientY-drag.y,resize);
+    };
+    handle.onlostpointercapture=()=>{drag=null;panel.classList.remove('moving');};
+    handle.onkeydown=e=>{
+      const delta={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];
+      if(!delta || e.target!==handle)return;
+      const rect=panel.getBoundingClientRect();place(rect.left,rect.top);
+      adjust(rect,...delta,resize);e.preventDefault();
+    };
+  }
+  $('#compact').onclick=e=>{
+    const compact=panel.classList.toggle('compact');
+    e.currentTarget.textContent=compact?'+':'−';
+    e.currentTarget.title=compact?'Expand':'Minimize';
+    e.currentTarget.setAttribute('aria-label',e.currentTarget.title);
+    fit();
+  };
   const locales = new Map(lexicon.map(row => [row[0], row]));
   const languageSelect = $('#lang');
   for (const [code, name] of [...lexicon, ['custom', 'Custom language…']]) {
@@ -138,17 +230,7 @@
   }
   function setStatus(message) {
     $('.status').textContent = message;
-    if ($('#speak').checked && 'speechSynthesis' in window) {
-      speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(message);
-      utterance.lang = locale();
-      utterance.onerror = event => {
-        if (!['interrupted','canceled'].includes(event.error) && $('.status').textContent === message) {
-          $('.status').textContent += '\n' + local('Audio unavailable. Check the browser sound setting and installed voice for this language.', 'आवाज़ उपलब्ध नहीं है। ब्राउज़र की ध्वनि और भाषा की आवाज़ जाँचें।', 'ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಬ್ರೌಸರ್ ಧ್ವನಿ ಮತ್ತು ಭಾಷೆಯ ಧ್ವನಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.');
-        }
-      };
-      speechSynthesis.speak(utterance);
-    }
+    if ($('#speak').checked) speakThen(message);
   }
   function stopListening() {
     if (recognition) {
@@ -170,7 +252,7 @@
     pending = null;
     $('.approval').hidden = true;
     stopListening();
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    cancelVoice();
   }
   function open() {
     if (!opened) previousFocus = document.activeElement;
@@ -187,6 +269,7 @@
     }
   }
   function close() {
+    stopTalking();
     selectedInput = null;
     prompted = null;
     reset();
@@ -329,6 +412,10 @@
     }
   }
   function run(raw) {
+    if (railMode() && !/^(read page|examples)$/i.test(raw.trim())) {
+      tripTurn(raw);
+      return;
+    }
     if (pending && /^(yes|approve|हाँ|हां|ಹೌದು)[.!?।]?$/iu.test(raw.trim())) { approve(); return; }
     reset();
     let cmd = clean(raw).replace(/[.!?।؟۔]+$/, '');
@@ -435,7 +522,7 @@
   function listen() {
     if (recognition) { stopListening(); return; }
     stopListening();
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    cancelVoice();
     if (!grammar()) { examples(); return; }
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech) {
@@ -495,8 +582,248 @@
         'आवाज़ आपके ब्राउज़र की स्पीच सेवा को भेजी जा सकती है। लिखित आदेश ऑफ़लाइन चलते हैं।']
     ]) $('#' + id).textContent = local(english,hindi);
     $('#cmd').placeholder = local('Find a button or read this page','कोई बटन ढूँढें या पेज पढ़ें');
+    globalThis.echoRail?.setLanguage(locale());
+    for (const [id, english, hindi] of [
+      ['trip-heading', 'Train search by voice', 'आवाज़ से ट्रेन खोज'], ['trip-send', 'Send', 'भेजें'],
+      ['trip-search', 'Search trains', 'ट्रेन खोजें'], ['trip-reset', 'Start over', 'फिर से शुरू'], ['trip-tools', 'More tools', 'अन्य टूल'],
+      ['trip-note', 'Hands-free: after each answer ECHO listens again. Say “stop” to pause, “change from” to fix a station.',
+        'हैंड्स-फ़्री: हर जवाब के बाद ECHO फिर सुनता है। रोकने के लिए “रुको” कहें।']
+    ]) $('#' + id).textContent = local(english, hindi);
+    $('#trip-input').placeholder = local('Or type: Bangalore to Kerala tomorrow', 'या लिखें: बेंगलुरु से केरल कल');
+    if (railMode()) { talkUI(); renderTrip({say: talk.greeted ? globalThis.echoRail.prompt() : globalThis.echoRail.greeting(), choices: globalThis.echoRail.choices()}); }
     setStatus(local('Ready for a command.', 'आदेश के लिए तैयार।'));
   }
+
+  // ───────────── IRCTC voice conversation ─────────────
+  // One button starts a hands-free loop: ECHO speaks a question, listens, fills the
+  // form through rail.js, then speaks the next question until the search is done.
+  const talk = {on: false, rec: null, misses: 0, busy: false, greeted: false, engine: 'local', request: null, tools: false};
+  function railMode() { return !!globalThis.echoRail?.active(); }
+  function showMode() {
+    const rail = railMode();
+    $('.trip').hidden = !rail;
+    $('.generic').hidden = rail && !talk.tools;
+    panel.classList.toggle('railmode', rail);
+    $('#trip-tools').setAttribute('aria-expanded', String(talk.tools));
+    if (rail) {
+      globalThis.echoRail.dismissWelcome();
+      if (!$('#say').textContent) renderTrip({say: globalThis.echoRail.greeting()});
+      else renderSteps();
+    } else if (talk.on) stopTalking();
+  }
+  function renderSteps() {
+    const steps = $('#steps');
+    steps.replaceChildren(...globalThis.echoRail.snapshot().map(step => {
+      const li = document.createElement('li');
+      li.className = (step.done ? 'done' : '') + (step.current ? ' current' : '');
+      if (step.current) li.setAttribute('aria-current', 'step');
+      const mark = document.createElement('i');
+      const name = document.createElement('b');
+      const value = document.createElement('span');
+      name.textContent = step.label;
+      value.className = 'v';
+      value.textContent = step.value || (step.done ? step.page : '');
+      li.append(mark, name, value);
+      return li;
+    }));
+  }
+  function renderTrip(reply) {
+    renderSteps();
+    if (reply?.say) $('#say').textContent = reply.say;
+    const chips = $('#chips');
+    chips.replaceChildren(...(reply?.choices || []).map((choice, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = (i + 1) + '. ' + choice.name + ' (' + choice.code + ')';
+      button.onclick = () => tripTurn(choice.code);
+      return button;
+    }));
+  }
+  function talkUI(stateName) {
+    const labels = {
+      off: [local('Start talking', 'बोलना शुरू करें'), local('Microphone off', 'माइक बंद')],
+      speaking: [local('Stop', 'रोकें'), local('ECHO is speaking…', 'ECHO बोल रहा है…')],
+      listening: [local('Stop', 'रोकें'), local('Listening — speak now', 'सुन रहा हूँ — बोलिए')],
+      thinking: [local('Stop', 'रोकें'), local('Filling the form…', 'फ़ॉर्म भर रहा हूँ…')],
+    }[stateName || (talk.on ? 'thinking' : 'off')];
+    $('#talk-label').textContent = labels[0];
+    $('#talk-state').textContent = labels[1];
+    $('#talk-state').className = 'talk-state' + (stateName === 'listening' ? ' listening' : '');
+    $('#talk').setAttribute('aria-pressed', String(talk.on));
+  }
+  function pickVoice() {
+    const voices = window.speechSynthesis?.getVoices() || [];
+    const code = locale().toLowerCase();
+    return voices.find(v => v.lang.toLowerCase() === code) || voices.find(v => v.lang.toLowerCase().startsWith(code.split('-')[0]));
+  }
+  // Speak, then continue. A timer covers browsers that never fire onend.
+  let voiceGeneration = 0;
+  let playingVoice;
+  function cancelVoice() {
+    voiceGeneration++;
+    playingVoice?.pause();
+    playingVoice = null;
+    window.speechSynthesis?.cancel();
+  }
+  async function speakThen(text, next) {
+    cancelVoice();
+    const generation = voiceGeneration;
+    if (!$('#speak').checked || !text) { next?.(); return; }
+    const language = locale().split('-')[0];
+    if (['en','hi'].includes(language) && globalThis.chrome?.runtime?.id && text.length <= 700) {
+      if (talk.on) talkUI('speaking');
+      try {
+        const result = await chrome.runtime.sendMessage({type:'echo-speak',language,text});
+        if (generation !== voiceGeneration) return;
+        if (result?.audio) {
+          const audio = new Audio('data:audio/wav;base64,' + result.audio);
+          playingVoice = audio;
+          audio.onended = () => { if (generation === voiceGeneration) { playingVoice=null; next?.(); } };
+          await audio.play();
+          return;
+        }
+      } catch { /* Use the installed device voice if local playback is unavailable. */ }
+    }
+    if (generation !== voiceGeneration) return;
+    if (!window.speechSynthesis) { next?.(); return; }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = locale();
+    const voice = pickVoice();
+    if (voice) utterance.voice = voice;
+    utterance.rate = 1.02;
+    let finished = false, timer;
+    const done = () => { if (finished) return; finished = true; clearTimeout(timer); if (generation === voiceGeneration) next?.(); };
+    // Safety net for browsers that never fire onend. Never listen while ECHO is still talking,
+    // or the microphone would pick up its own voice.
+    const started = Date.now();
+    const check = () => {
+      if (speechSynthesis.speaking && Date.now() - started < 60000) timer = setTimeout(check, 300);
+      else done();
+    };
+    timer = setTimeout(check, Math.max(3000, text.length * 75));
+    utterance.onend = done;
+    utterance.onerror = done;
+    if (talk.on) talkUI('speaking');
+    speechSynthesis.speak(utterance);
+  }
+  function stopTalking(message) {
+    talk.on = false;
+    talk.misses = 0;
+    if (talk.rec) { const r = talk.rec; talk.rec = null; r.onend = r.onerror = r.onresult = null; try { r.abort(); } catch {} }
+    talk.request?.abort();
+    talk.request = null;
+    cancelVoice();
+    if ($('#talk')) talkUI('off');
+    if (message) $('#say').textContent = message;
+  }
+  function startTalking() {
+    stopListening();
+    talk.on = true;
+    talk.misses = 0;
+    const text = talk.greeted ? globalThis.echoRail.prompt() : globalThis.echoRail.greeting();
+    talk.greeted = true;
+    renderTrip({say: text, choices: globalThis.echoRail.choices()});
+    speakThen(text, listenTurn);
+  }
+  function listenTurn() {
+    if (!talk.on) return;
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (talk.engine === 'local' || !Speech) {
+      if (typeof dictateLocally === 'function' && talk.engine === 'local') { localTurn(); return; }
+      stopTalking(local('Voice input is not available in this browser. Type your answer below instead.', 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। नीचे लिखकर जवाब दें।'));
+      return;
+    }
+    const rec = new Speech();
+    rec.lang = locale();
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    talk.rec = rec;
+    let heard = '';
+    rec.onresult = event => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) heard += event.results[i][0].transcript;
+        else interim += event.results[i][0].transcript;
+      }
+      $('#heard').textContent = '“' + (heard || interim).trim() + '”';
+    };
+    rec.onerror = event => {
+      if (talk.rec !== rec) return;
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        talk.rec = null;
+        stopTalking(local('Microphone access is blocked for irctc.co.in. Click the lock icon in the address bar, allow the microphone, then press Start talking.',
+          'irctc.co.in के लिए माइक की अनुमति बंद है। पता-बार में ताले पर क्लिक करके माइक की अनुमति दें, फिर बोलना शुरू करें दबाएँ।'));
+      } else if (event.error === 'network' && typeof dictateLocally === 'function') {
+        talk.engine = 'local';
+      } else if (event.error === 'network') {
+        talk.rec = null;
+        stopTalking(local('The browser speech service needs an internet connection. Type your answer below instead.', 'ब्राउज़र की स्पीच सेवा को इंटरनेट चाहिए। नीचे लिखकर जवाब दें।'));
+      }
+    };
+    rec.onend = () => {
+      if (talk.rec !== rec) return;
+      talk.rec = null;
+      if (!talk.on) return;
+      if (heard.trim()) { tripTurn(heard.trim()); return; }
+      if (talk.engine === 'local') { listenTurn(); return; }
+      if (++talk.misses < 4) { listenTurn(); return; }
+      stopTalking(local('I did not hear anything, so I paused. Press Start talking when you are ready.', 'कुछ सुनाई नहीं दिया, इसलिए रुक गया। तैयार हों तो बोलना शुरू करें दबाएँ।'));
+    };
+    talkUI('listening');
+    try { rec.start(); } catch { talk.rec = null; setTimeout(listenTurn, 300); }
+  }
+  // Capture a single IRCTC reply and send it to the local Compose speech service.
+  async function localTurn() {
+    const request = new AbortController();
+    talk.request = request;
+    talkUI('listening');
+    try {
+      const result = await dictateLocally(request.signal, () => {}, locale(), {auto: true});
+      if (talk.request !== request || !talk.on) return;
+      talk.request = null;
+      $('#heard').textContent = '“' + result.text.trim() + '”';
+      tripTurn(result.text.trim());
+    } catch (error) {
+      if (talk.request !== request || !talk.on) return;
+      talk.request = null;
+      if (/No speech|No microphone signal/i.test(error.message) && ++talk.misses < 4) { listenTurn(); return; }
+      stopTalking(error.message);
+    }
+  }
+  async function tripTurn(text) {
+    if (!text?.trim() || talk.busy) return;
+    talk.busy = true;
+    $('#heard').textContent = '“' + text.trim() + '”';
+    $('#chips').replaceChildren();
+    if (talk.on) talkUI('thinking');
+    let reply;
+    try { reply = await globalThis.echoRail.handle(text); } finally { talk.busy = false; }
+    if (!reply) return;
+    talk.misses = reply.missed ? talk.misses + 1 : 0;
+    renderTrip(reply);
+    if (reply.stop) { stopTalking(); return; }
+    speakThen(reply.say, () => {
+      if (reply.finished) stopTalking();
+      else if (talk.on) listenTurn();
+    });
+  }
+  $('#talk').addEventListener('click', () => { if (talk.on) stopTalking(local('Paused. Press Start talking to continue.', 'रोक दिया। जारी रखने के लिए बोलना शुरू करें दबाएँ।')); else startTalking(); });
+  $('#trip-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const text = $('#trip-input').value;
+    $('#trip-input').value = '';
+    tripTurn(text);
+  });
+  $('#trip-search').addEventListener('click', () => tripTurn('search trains'));
+  $('#trip-reset').addEventListener('click', () => {
+    stopTalking();
+    globalThis.echoRail.reset();
+    talk.greeted = false;
+    $('#heard').textContent = '';
+    renderTrip({say: globalThis.echoRail.greeting()});
+  });
+  $('#trip-tools').addEventListener('click', () => { talk.tools = !talk.tools; showMode(); });
   $('.orb').addEventListener('click', open);
   $('#pick').addEventListener('click', () => {
     const text = clean($('#cmd').value).replace(/[.!?।]+$/, '');
@@ -539,13 +866,14 @@
       if (sender.id !== chrome.runtime.id || message?.type !== 'echo-transcript' || !opened) return;
       reset();
       $('#cmd').value = message.text;
+      if (railMode()) { tripTurn(message.text); reply({ok:true}); return; }
       setStatus('Heard: ' + message.text + ' Review the text, then choose Apply to next field.');
       reply({ok:true});
     });
   }
   $('#desktop').addEventListener('click', () => {
     stopListening();
-    window.speechSynthesis?.cancel();
+    cancelVoice();
     $('#cmd').focus();
     $('#cmd').select();
     $('.status').textContent = local(
@@ -562,7 +890,7 @@
     if (wisprRequest) { finishRecording?.(); return; }
     const request = new AbortController();
     wisprRequest = request;
-    window.speechSynthesis?.cancel();
+    cancelVoice();
     $('.status').textContent = 'Allow microphone access to record your answer.';
     try {
       const result = await dictateLocally(request.signal, stop => {
@@ -591,13 +919,17 @@
   $('#cancel').addEventListener('click', cancel);
   $('#approve').addEventListener('click', approve);
   $('#speak').addEventListener('change', () => {
-    if (!$('#speak').checked && 'speechSynthesis' in window) speechSynthesis.cancel();
+    if (!$('#speak').checked) cancelVoice();
   });
   window.addEventListener('keydown', event => {
-    if (opened && event.key === 'Escape') { cancel(); close(); }
+    // Only a real key press closes ECHO; the IRCTC adapter sends synthetic Escapes to close lists.
+    if (opened && event.key === 'Escape' && event.isTrusted) { cancel(); close(); }
   },true);
   window.addEventListener('pagehide', reset);
   globalThis.__echoOpenAssistant = open;
+  globalThis.echoRail?.whenReady(() => { open(); showMode(); });
+  // IRCTC is a single-page app: keep the view in step with the route.
+  if (globalThis.echoRail) setInterval(() => { if (opened) showMode(); }, 1500);
   $('#speak').checked = true;
   languageChanged();
   const start = document.querySelector('meta[name="echo-practice"]') && document.getElementById('start-echo');

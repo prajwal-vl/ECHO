@@ -1,7 +1,10 @@
 // Capture one short utterance and send mono PCM WAV to the local Whisper server.
-async function dictateLocally(signal, recording, language) {
+// With options.auto the recording ends by itself after a pause in speech.
+async function dictateLocally(signal, recording, language, options = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw Error('Open localhost in a browser with microphone access.');
-  const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}
+  });
   const release = () => stream.getTracks().forEach(track => track.stop());
   try {
     signal.throwIfAborted();
@@ -16,8 +19,25 @@ async function dictateLocally(signal, recording, language) {
     recorder.start();
     signal.addEventListener('abort', stop, {once:true});
     const timer = setTimeout(stop, 30000);
+    let monitor, meter;
+    if (options.auto) {
+      meter = new AudioContext();
+      const analyser = meter.createAnalyser();
+      analyser.fftSize = 1024;
+      meter.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      const began = performance.now();
+      let heard = false, lastLoud = began;
+      monitor = setInterval(() => {
+        analyser.getFloatTimeDomainData(samples);
+        const level = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+        const now = performance.now();
+        if (level > 0.025) { heard = true; lastLoud = now; }
+        if ((heard && now - lastLoud > 1300) || (!heard && now - began > 8000)) stop();
+      }, 100);
+    }
     try { recording(stop); await finished; }
-    finally { clearTimeout(timer); signal.removeEventListener('abort', stop); release(); }
+    finally { clearTimeout(timer); clearInterval(monitor); meter?.close(); signal.removeEventListener('abort', stop); release(); }
     signal.throwIfAborted();
     recording(null);
     const context = new OfflineAudioContext(1, 1, 16000);

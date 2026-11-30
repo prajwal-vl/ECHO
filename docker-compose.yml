@@ -1,13 +1,17 @@
 services:
+  voice:
+    build: ./voice
   speech:
     image: ghcr.io/ggml-org/whisper.cpp:main
     volumes:
       - speech-models:/models
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        /app/models/download-ggml-model.sh base /models
-        exec /app/build/bin/whisper-server --host 0.0.0.0 --port 8080 -m /models/ggml-base.bin
+        /app/models/download-ggml-model.sh "$${WHISPER_MODEL}" /models
+        exec /app/build/bin/whisper-server --host 0.0.0.0 --port 8080 -m "/models/ggml-$${WHISPER_MODEL}.bin"
   echo:
     build: .
     environment:

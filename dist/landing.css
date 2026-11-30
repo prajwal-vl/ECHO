@@ -10,10 +10,21 @@
   z-index:-2;
   inset:0;
   pointer-events:none;
-  background:inherit;
-  filter:url(#gust);
-  mask-image:linear-gradient(transparent 43%,black 72%);
+  width:100%;
+  height:100%;
 }
+.flock{pointer-events:none;position:absolute;top:19%;left:0;width:100%;height:24px;z-index:-1;animation:glide 24s linear infinite}
+.flock i{position:absolute;left:0;width:12px;height:5px;opacity:.55;animation:wings 1s ease-in-out infinite alternate}
+.flock i:nth-child(2){left:23px;top:-9px;scale:.72;animation-delay:-.7s}
+.flock i:nth-child(3){left:40px;top:4px;scale:.85;animation-delay:-.3s}
+.flock i:before,.flock i:after{content:"";position:absolute;width:53%;height:100%;border-top:1.7px solid #354a40;border-radius:70%;transform:rotate(20deg)}
+.flock i:after{right:0;transform:rotate(-20deg)}
+@keyframes wings{to{transform:scaleY(.45) rotate(-5deg)}}
+@keyframes glide{0%{transform:translate(106%,5px)}55%{transform:translate(42%,-16px)}100%{transform:translate(-12%,9px)}}
+.signal i,.brandmark i{animation:voice-beat 1.6s ease-in-out infinite;animation-delay:var(--phase,0s)}
+@keyframes voice-beat{0%,75%,100%{transform:scaleY(.52)}30%{transform:scaleY(1)}52%{transform:scaleY(.7)}}
+html.motion-paused :is(.grass-breeze,.flock,.flock i,.signal i,.brandmark i){animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.flock{display:none}.signal i,.brandmark i{animation:none}}
 #demo-player{width:min(94vw,900px);padding:clamp(14px,2vw,25px)}
 #demo-player header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 #demo-player h2{margin:0;font-size:clamp(1.4rem,3vw,2rem)}

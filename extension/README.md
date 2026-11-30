@@ -2,6 +2,10 @@
 
 Extract the ZIP to a folder. In Chrome, open `chrome://extensions`. In Edge, open `edge://extensions`. Turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. Open an ordinary website, then click ECHO in the extensions menu. You can also use Alt+Shift+E if the shortcut is available.
 
+## IRCTC train search
+
+On https://www.irctc.co.in/nget/train-search, ECHO opens automatically in train-search mode. Select **Start talking** once and allow the microphone. ECHO then asks for From, To, Date, Class and Quota, fills each with IRCTC's own controls and presses Search Trains. City names map to their main station (Bangalore → SBC); a state such as Kerala produces a short list of its stations to choose from. Say “stop” to pause, “change from” to fix a station or “start over” to restart. **More tools** shows the general commands below.
+
 ## Use a command
 
 Pick a language and select **Examples**. ECHO shows three phrases using a field label from the current page when available. **Speak** requests browser speech input. You can also type the phrase and choose **Run command**.

@@ -2,7 +2,7 @@
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
   try {
-    await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['local-speech.js','agent.js']});
+    await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['local-speech.js','rail.js','agent.js']});
     await chrome.action.setBadgeText({tabId: tab.id, text: ''});
   } catch {
     await chrome.action.setBadgeText({tabId: tab.id, text: '!'});
@@ -11,6 +11,22 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (sender.id === chrome.runtime.id && sender.tab && message?.type === 'echo-speak') {
+    async function generate() {
+      const response = await fetch('http://127.0.0.1:3000/api/speak', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({language:message.language, text:message.text}),
+        signal: AbortSignal.timeout(25000)
+      });
+      if (!response.ok) throw Error('Speech unavailable');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let binary = '';
+      for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+      return {audio:btoa(binary)};
+    }
+    generate().then(reply, () => reply({error:true}));
+    return true;
+  }
   if (sender.id === chrome.runtime.id && sender.tab && message?.type === 'echo-open-recorder') {
     const query = new URLSearchParams({tab:sender.tab.id,doc:sender.documentId,lang:message.language});
     chrome.windows.create({type:'popup',width:430,height:340,url:chrome.runtime.getURL('record.html?'+query)})
