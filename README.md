@@ -2,7 +2,8 @@
 
 > Browse any website by voice — in your language, on your terms.
 
-![ECHO landing page](docs/screenshot.jpg)
+![ECHO landing page](<img width="2850" height="1510" alt="Screenshot 2026-11-30 231159" src="https://github.com/user-attachments/assets/6cd38382-53b7-4cc8-bde1-fa7e803cc9ee" />
+)
 
 ECHO is a browser extension and local AI stack that lets people navigate real websites using natural speech in English or any of India's 22 scheduled languages. It reads page headings, locates labelled controls by name, and fills form fields — showing a clear action plan before touching anything, so the user stays in control at every step.
 
