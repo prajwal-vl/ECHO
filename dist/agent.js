@@ -57,7 +57,13 @@
       .bars i{width:3px;height:9px;border-radius:2px;background:currentColor}.bars i:nth-child(2){height:17px}.bars i:nth-child(3){height:22px}.bars i:nth-child(4){height:13px}
       .panel{width:min(360px,calc(100vw - 32px));background:#fbfaff;border:1px solid #d5cfe3;border-radius:20px;box-shadow:0 12px 64px #281b4538;overflow:auto;max-height:calc(100dvh - 32px);text-align:left}
       header{display:flex;align-items:center;gap:11px;background:#282038;color:white;padding:16px}
+      header{position:sticky;top:0;z-index:1;cursor:grab;touch-action:none;user-select:none}
       header strong{font-size:18px;flex:1}header button{background:transparent;border-color:#7a7289;color:white}header button:hover{background:#41384f}
+      .panel{max-width:calc(100vw - 16px);box-shadow:0 2px 5px #211a3026,0 12px 34px #211a303b}
+      .panel.moving{box-shadow:0 4px 9px #211a3024,0 22px 48px #211a3055}
+      .moving header{cursor:grabbing}
+      .panel.compact{height:auto!important;width:245px!important}.compact main,.compact #size{display:none}
+      #size{position:sticky;bottom:0;float:right;margin:0 5px 4px 0;padding:2px 8px;cursor:nwse-resize;touch-action:none}
       main{padding:16px}.tools,.actions,.quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
       .tools{justify-content:space-between;margin-bottom:14px}
       .custom{margin:0 0 12px;border:1px solid #cec9d9;border-radius:10px}.custom legend{font-size:14px}.tools select{max-width:175px}
@@ -71,7 +77,7 @@
     </style>
     <button type="button" class="orb" aria-expanded="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Open ECHO</button>
     <section class="panel" role="dialog" aria-label="ECHO voice assistant" hidden>
-      <header><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>ECHO</strong><button type="button" id="close">Close</button></header>
+      <header tabindex="0" title="Drag to move, or use arrow keys"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>ECHO</strong><button type="button" id="compact" aria-label="Minimize" title="Minimize">−</button><button type="button" id="close">Close</button></header>
       <main>
         <div class="tools"><label><span id="lang-label">Language</span> <select id="lang"></select></label><label><input type="checkbox" id="speak"> <span id="sound-label">Read replies</span></label></div>
         <fieldset class="custom" hidden><legend>Custom commands for this tab</legend>
@@ -86,9 +92,59 @@
         <div class="actions approval" hidden><button type="button" id="approve" class="primary">Approve once</button><button type="button" id="cancel">Cancel</button></div>
         <p class="foot" id="privacy">Voice uses your browser’s speech service and may send audio to its provider. Typing works offline.</p>
       </main>
+      <button id="size" type="button" aria-label="Resize panel" title="Drag to resize, or use arrow keys">◢</button>
     </section>`;
 
   const $ = (selector) => shadow.querySelector(selector);
+  const panel = $('.panel');
+  function place(x,y) {
+    const rect = host.getBoundingClientRect();
+    host.style.left = Math.max(8,Math.min(x,innerWidth-rect.width-8))+'px';
+    host.style.top = Math.max(8,Math.min(y,innerHeight-rect.height-8))+'px';
+    host.style.right = host.style.bottom = 'auto';
+  }
+  function fit() {
+    if (!host.style.left || panel.hidden) return;
+    const rect=host.getBoundingClientRect();
+    place(rect.left,rect.top);
+  }
+  new ResizeObserver(fit).observe(panel);
+  window.addEventListener('resize',fit);
+  function adjust(rect,dx,dy,resize) {
+    if (resize) {
+      panel.style.width=Math.max(250,Math.min(rect.width+dx,innerWidth-rect.left-8))+'px';
+      panel.style.height=Math.max(145,Math.min(rect.height+dy,innerHeight-rect.top-8))+'px';
+      fit();
+    } else place(rect.left+dx,rect.top+dy);
+  }
+  for(const [handle,resize] of [[$('header'),false],[$('#size'),true]]) {
+    let drag;
+    handle.onpointerdown=e=>{
+      if(e.button!==0 || (!resize && e.target.closest('button'))) return;
+      const rect=panel.getBoundingClientRect();
+      place(rect.left,rect.top);
+      drag={rect,x:e.clientX,y:e.clientY,id:e.pointerId};
+      handle.setPointerCapture(e.pointerId);
+      panel.classList.add('moving');e.preventDefault();
+    };
+    handle.onpointermove=e=>{
+      if(drag?.id===e.pointerId) adjust(drag.rect,e.clientX-drag.x,e.clientY-drag.y,resize);
+    };
+    handle.onlostpointercapture=()=>{drag=null;panel.classList.remove('moving');};
+    handle.onkeydown=e=>{
+      const delta={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];
+      if(!delta || e.target!==handle)return;
+      const rect=panel.getBoundingClientRect();place(rect.left,rect.top);
+      adjust(rect,...delta,resize);e.preventDefault();
+    };
+  }
+  $('#compact').onclick=e=>{
+    const compact=panel.classList.toggle('compact');
+    e.currentTarget.textContent=compact?'+':'−';
+    e.currentTarget.title=compact?'Expand':'Minimize';
+    e.currentTarget.setAttribute('aria-label',e.currentTarget.title);
+    fit();
+  };
   const locales = new Map(lexicon.map(row => [row[0], row]));
   const languageSelect = $('#lang');
   for (const [code, name] of [...lexicon, ['custom', 'Custom language…']]) {
@@ -329,6 +385,10 @@
     }
   }
   function run(raw) {
+    if (globalThis.echoRail?.active() && !/^(read page|stop|cancel|examples)$/i.test(raw.trim())) {
+      globalThis.echoRail.answer(raw,setStatus);
+      return;
+    }
     if (pending && /^(yes|approve|हाँ|हां|ಹೌದು)[.!?।]?$/iu.test(raw.trim())) { approve(); return; }
     reset();
     let cmd = clean(raw).replace(/[.!?।؟۔]+$/, '');
@@ -539,6 +599,7 @@
       if (sender.id !== chrome.runtime.id || message?.type !== 'echo-transcript' || !opened) return;
       reset();
       $('#cmd').value = message.text;
+      if (globalThis.echoRail?.active()) { run(message.text); reply({ok:true}); return; }
       setStatus('Heard: ' + message.text + ' Review the text, then choose Apply to next field.');
       reply({ok:true});
     });
@@ -598,6 +659,7 @@
   },true);
   window.addEventListener('pagehide', reset);
   globalThis.__echoOpenAssistant = open;
+  globalThis.echoRail?.whenReady(() => { open(); setStatus(globalThis.echoRail.prompt()); });
   $('#speak').checked = true;
   languageChanged();
   const start = document.querySelector('meta[name="echo-practice"]') && document.getElementById('start-echo');

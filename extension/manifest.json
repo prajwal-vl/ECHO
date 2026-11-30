@@ -2,7 +2,12 @@
   "manifest_version": 3,
   "name": "ECHO · Voice Accessibility",
   "description": "Read page outlines, find controls and fill text fields with multilingual voice or typed commands.",
-  "version": "0.4.0",
+  "version": "0.5.1",
+  "content_scripts": [{
+    "matches": ["https://www.irctc.co.in/nget/*"],
+    "js": ["local-speech.js","rail.js","agent.js"],
+    "run_at": "document_idle"
+  }],
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2n6C2uP3E1cfdFirQPGxhfxTnxInjjUy2vbp38lErS1RVNE/WjPz3KMuRib5zq3cHZ2dFk/S+rBAwl6YPMjmDrY4B0U7AhHBabi3pdzZs45oYUSo3rQEyiV3InUyU6gyAi1ZjEncX9pK6f0fUwO4J3aogKtk+Knpnm7bwraxOmsxCC7tZdo8KYSICljAiVKenNm7Z1LaTcNaEww+S+e2UlLWK1hUqPVIzgFG/BstCekcKBp2s9gW19ARSGNC2p7F0ZNouYSTfyCqRelcxH5QOU8+MpXxS4WIjcFIxRc3NywCX+8lMZ7kz2OAF17huOEsei6+Y+OI/GoEwbx/Sk6XdwIDAQAB",
   "host_permissions": ["http://127.0.0.1/*"],
   "permissions": [

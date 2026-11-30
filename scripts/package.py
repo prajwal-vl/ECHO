@@ -7,6 +7,7 @@ dist = root / "dist"
 source = root / "extension"
 (dist / "agent.js").write_bytes((source / "agent.js").read_bytes())
 (dist / "local-speech.js").write_bytes((source / "local-speech.js").read_bytes())
+(dist / "rail.js").write_bytes((source / "rail.js").read_bytes())
 (dist / "downloads").mkdir(exist_ok=True)
 with ZipFile(dist / "downloads" / "echo-extension.zip", "w") as bundle:
     for path in sorted(source.rglob("*")):
