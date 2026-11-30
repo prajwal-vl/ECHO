@@ -81,7 +81,7 @@
           <label>Fill phrase with {label} and {value} <input id="custom-fill" type="text" placeholder="Remplis {label} avec {value}" maxlength="100"></label>
           <button type="button" id="apply-custom">Apply phrases</button></fieldset>
         <form><label id="cmd-label" for="cmd">Your command</label><input id="cmd" type="text" autocomplete="off" maxlength="240" placeholder="Find a button or read this page"><div class="actions"><button type="button" id="mic" class="primary">Speak</button><button type="submit" id="send">Run command</button><button type="button" id="stop">Stop</button></div></form>
-        <div class="quick"><button type="button" id="read">Read page</button><button type="button" id="help">Examples</button></div>
+        <div class="quick"><button type="button" id="pick">Apply to next field</button><button type="button" id="separate" hidden>Record in ECHO window</button><button type="button" id="desktop">Use desktop dictation</button><button type="button" id="read">Read page</button><button type="button" id="help">Examples</button></div>
         <p class="status" role="status" aria-live="polite"></p>
         <div class="actions approval" hidden><button type="button" id="approve" class="primary">Approve once</button><button type="button" id="cancel">Cancel</button></div>
         <p class="foot" id="privacy">Voice uses your browser’s speech service and may send audio to its provider. Typing works offline.</p>
@@ -103,18 +103,50 @@
   }
   function locale() { return grammar()?.[0] || 'en-IN'; }
   let recognition;
+  let wisprRequest;
+  let finishRecording;
   let pending;
   let revision = 0;
   let previousFocus;
   let opened = false;
   function hi() { return $('#lang').value === 'hi-IN'; }
-  function local(en, hindi) { return hi() ? hindi : en; }
+  function local(en, hindi, kannada = en) { return hi() ? hindi : locale() === 'kn-IN' ? kannada : en; }
+  let prompted;
+  let selectedInput;
+  let placement;
+  const inputSelector = 'input:not([type]), input[type=text i], input[type=search i], textarea';
+  function rememberInput(el) {
+    if (el?.matches?.('input,textarea')) selectedInput = el;
+  }
+  document.addEventListener('focusin', event => {
+    if (opened && event.target !== host) rememberInput(event.target);
+  }, true);
+  document.addEventListener('pointerdown', event => {
+    if (opened && event.target !== host) rememberInput(event.target);
+  }, true);
+  // Toolbar mouse actions should not blur a live autocomplete editor.
+  shadow.addEventListener('mousedown', event => {
+    if (event.target.closest('#mic,#approve') && selectedInput === document.activeElement) event.preventDefault();
+  });
+  function guide(prefix = '') {
+    $('#cmd').value = '';
+    $('#cmd').focus();
+    prompted = fields().find(el => label(el) && !el.value.trim());
+    const name = prompted && label(prompted);
+    setStatus([prefix, name ? local('What should I enter for ' + name + '?', name + ' में क्या भरूँ?', name + 'ಗೆ ಏನು ನಮೂದಿಸಲಿ?') :
+      local('No empty labelled text fields found.', 'कोई खाली टेक्स्ट फ़ील्ड नहीं मिली।', 'ಖಾಲಿ ಪಠ್ಯ ಕ್ಷೇತ್ರ ಕಂಡುಬಂದಿಲ್ಲ.')].filter(Boolean).join('\n'));
+  }
   function setStatus(message) {
     $('.status').textContent = message;
     if ($('#speak').checked && 'speechSynthesis' in window) {
       speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(message);
       utterance.lang = locale();
+      utterance.onerror = event => {
+        if (!['interrupted','canceled'].includes(event.error) && $('.status').textContent === message) {
+          $('.status').textContent += '\n' + local('Audio unavailable. Check the browser sound setting and installed voice for this language.', 'आवाज़ उपलब्ध नहीं है। ब्राउज़र की ध्वनि और भाषा की आवाज़ जाँचें।', 'ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಬ್ರೌಸರ್ ಧ್ವನಿ ಮತ್ತು ಭಾಷೆಯ ಧ್ವನಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.');
+        }
+      };
       speechSynthesis.speak(utterance);
     }
   }
@@ -130,6 +162,10 @@
     $('#mic').textContent = local('Speak', 'बोलें');
   }
   function reset() {
+    placement = null;
+    wisprRequest?.abort();
+    wisprRequest = null;
+    finishRecording = null;
     revision++;
     pending = null;
     $('.approval').hidden = true;
@@ -138,13 +174,21 @@
   }
   function open() {
     if (!opened) previousFocus = document.activeElement;
+    rememberInput(document.activeElement);
     opened = true;
     $('.panel').hidden = false;
     $('.orb').hidden = true;
     $('.orb').setAttribute('aria-expanded', 'true');
-    $('#cmd').focus();
+    if (selectedInput && fields().includes(selectedInput)) {
+      setStatus('Ready to dictate into ' + (label(selectedInput) || 'the selected text box') + '.');
+    } else {
+      $('#cmd').focus();
+      if (fields().some(el => label(el) && !el.value)) guide();
+    }
   }
   function close() {
+    selectedInput = null;
+    prompted = null;
     reset();
     opened = false;
     $('.panel').hidden = true;
@@ -155,6 +199,8 @@
     else $('.orb').focus();
   }
   function cancel() {
+    selectedInput = null;
+    prompted = null;
     reset();
     setStatus(local('Stopped. Any pending approval has been cleared.', 'रोक दिया गया। लंबित अनुमति हटा दी गई है।'));
   }
@@ -172,10 +218,10 @@
     return clean(refs || el.getAttribute('aria-label') ||
       Array.from(el.labels || []).map(l => l.textContent).join(' ') ||
       (el.matches('input,textarea') ? el.getAttribute('placeholder') : el.textContent) ||
-      el.getAttribute('title')).slice(0, 100);
+      el.getAttribute('title') || el.name || el.id).slice(0, 100);
   }
   function fields() {
-    return [...document.querySelectorAll('input:not([type]), input[type=text i], input[type=search i], textarea')].filter(el =>
+    return [...document.querySelectorAll(inputSelector)].filter(el =>
       visible(el) && !el.matches(':disabled,[readonly],[aria-disabled=true]') &&
       !sensitive.test([el.name, el.id, label(el), el.autocomplete, el.placeholder].join(' ')) &&
       !el.form?.querySelector('input[type=password],input[autocomplete^="cc-"],input[autocomplete="one-time-code"]'));
@@ -199,20 +245,51 @@
       .map(el => clean(el.textContent).slice(0, 100)).filter(Boolean).slice(0, 5);
     const names = [...new Set(controls().map(label))].slice(0, 10);
     setStatus([document.title, headings.length && local('Headings: ', 'शीर्षक: ') + headings.join(' · '),
-      names.length && local('Controls: ', 'नियंत्रण: ') + names.join(' · ')].filter(Boolean).join('\n') || local('No page headings or controls found.', 'कोई शीर्षक या नियंत्रण नहीं मिला।'));
+      names.length && local('Controls: ', 'नियंत्रण: ', 'ನಿಯಂತ್ರಣಗಳು: ') + names.join(' · ')].filter(Boolean).join('\n') || local('No page headings or controls found.', 'कोई शीर्षक या नियंत्रण नहीं मिला।'));
   }
-  function fieldStep(target, value) {
+  // Match complete place names, including Indic combining marks. Keep the
+  // spoken spelling for review, and group aliases when counting choices.
+  const cityGroups = [
+    ['New Delhi','Delhi','नई दिल्ली','दिल्ली'], ['Bangalore','Bengaluru','ಬೆಂಗಳೂರು','बेंगलुरु','बैंगलोर'],
+    ['Mumbai','मुंबई','ಮುಂಬೈ'], ['Hyderabad','हैदराबाद','ಹೈದರಾಬಾದ್'],
+    ['Chennai','चेन्नई','ಚೆನ್ನೈ'], ['Kochi','Cochin','कोच्चि','ಕೊಚ್ಚಿ'],
+    ['Mysore','Mysuru','मैसूर','ಮೈಸೂರು'], ['Kolkata','कोलकाता'], ['Pune','पुणे'],
+    ...'Jaipur Ahmedabad Lucknow Indore Surat Bhopal Patna Chandigarh Mangalore Thiruvananthapuram Kozhikode Hubballi Nagpur Coimbatore'.split(' ').map(name => [name])
+  ];
+  const stateNames = ['Karnataka','Kerala','Tamil Nadu','Maharashtra','Gujarat','Rajasthan','कर्नाटक','केरल','ಕರ್ನಾಟಕ','ಕೇರಳ'];
+  function mentionsPlace(text, name) {
+    return new RegExp('(?:^|[^\\p{L}\\p{M}])' + name + '(?=$|[^\\p{L}\\p{M}])','iu').test(text);
+  }
+  function cityAnswer(raw) {
+    const choices = cityGroups.map(group => group.find(name => mentionsPlace(raw,name))).filter(Boolean);
+    const state = stateNames.find(name => mentionsPlace(raw,name));
+    const clarify = local('Which one city should I enter? Please say its name.', 'कौन सा एक शहर भरूँ? उसका नाम बताइए।', 'ಯಾವ ಒಂದು ನಗರವನ್ನು ನಮೂದಿಸಲಿ? ಅದರ ಹೆಸರು ಹೇಳಿ.');
+    if (choices.length > 1 || /\b(?:or|instead|not|don’t|don't|except)\b|या फिर|ಅಥವಾ/iu.test(raw)) throw Error(clarify);
+    if (state && !choices.length) throw Error(local('Which city in ', 'किस शहर का नाम भरूँ — ', 'ಯಾವ ನಗರ — ') + state + '?');
+    if (choices.length === 1) return choices[0];
+    // Accept an unfamiliar city after a common answer frame, without turning
+    // a question or an entire unparsed sentence into a field value.
+    const candidate = raw.replace(/^(?:(?:yeah|yes|okay|ok|sure|please|um|uh)[,\s]+)+/i,'')
+      .replace(/^(?:(?:you (?:can|could)|please)\s+)?(?:put|enter|use|choose|select|make it)\s+/i,'')
+      .replace(/^(?:my (?:departure|destination) city is|i(?:'m| am) (?:leaving|flying) from|i(?:'m| am) going to)\s+/i,'')
+      .replace(/[, ]+(?:please|thanks|thank you)$/i,'').trim();
+    if (!/^[\p{L}\p{M}]+(?:[ ’'-][\p{L}\p{M}]+){0,2}$/u.test(candidate) ||
+        /\b(?:i|you|the|city|it|want|from|please|put|maybe|and|yes|no|okay|know|can|should|thanks)\b/i.test(candidate)) throw Error(clarify);
+    return candidate;
+  }
+  function fieldStep(target, value, picked) {
     if (!clean(value) || clean(value).length > 120 || sensitive.test(value)) {
       throw new Error(local('Use a short, non-sensitive field value.', 'छोटा, गैर-संवेदनशील मान दें।'));
     }
-    const original = resolve(fields(), target);
-    return {target, original, originalLabel: norm(label(original)), value: clean(value)};
+    const original = picked || resolve(fields(), target);
+    if (/\b(city|airport|station|origin|destination|from|to)\b|शहर|ನಗರ/iu.test(label(original))) value = cityAnswer(value);
+    return {target, original, picked: !!picked, oldValue: original.value, originalLabel: norm(label(original)), value: clean(value)};
   }
   function makePlan(step, message) {
     pending = {step, url: location.href, expires: Date.now() + 60000};
-    setStatus(message + '\n' + local('Approve this plan once within 60 seconds.', '60 सेकंड के अंदर इस योजना को एक बार अनुमति दें।'));
+    setStatus(message + '\n' + local('Approve within 60 seconds.', '60 सेकंड के अंदर अनुमति दें।', '60 ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಅನುಮೋದಿಸಿ.'));
     $('.approval').hidden = false;
-    $('#approve').focus();
+    if (!step.picked || document.activeElement !== step.original) $('#approve').focus();
   }
   function examples() {
     const selected = grammar();
@@ -252,8 +329,14 @@
     }
   }
   function run(raw) {
+    if (pending && /^(yes|approve|हाँ|हां|ಹೌದು)[.!?।]?$/iu.test(raw.trim())) { approve(); return; }
     reset();
     let cmd = clean(raw).replace(/[.!?।؟۔]+$/, '');
+    const detected = /[ಀ-೿]/u.test(cmd) ? 'kn-IN' : /[ऀ-ॿ]/u.test(cmd) ? 'hi-IN' : null;
+    if (detected && ['en-IN','kn-IN','hi-IN'].includes(locale()) && detected !== locale()) {
+      languageSelect.value = detected;
+      languageChanged();
+    }
     if (!cmd) { examples(); return; }
     try {
       const selected = grammar();
@@ -285,13 +368,26 @@
         makePlan(step, local('Enter ', 'दर्ज करें: ') + '“' + step.value + '” → ' + label(step.original));
         return;
       }
-      setStatus(local('I did not recognize that command. Choose Examples to see supported phrases.', 'यह आदेश समझ में नहीं आया। समर्थित आदेश देखने के लिए उदाहरण चुनें।'));
+      if (selectedInput) {
+        if (!fields().includes(selectedInput)) throw Error('The selected text box is unavailable. Click an editable field, then choose Run command to reuse your transcript.');
+        const name = label(selectedInput) || 'Selected text box';
+        const step = fieldStep(name, cmd, selectedInput);
+        makePlan(step, name + ' → ' + step.value);
+        return;
+      }
+      if (prompted && fields().includes(prompted) && !prompted.value) {
+        const step = fieldStep(label(prompted), cmd);
+        makePlan(step, label(prompted) + ' → ' + step.value + '\n' + local('Say yes to enter it.', 'भरने के लिए हाँ कहें।', 'ನಮೂದಿಸಲು ಹೌದು ಎಂದು ಹೇಳಿ.'));
+        return;
+      }
+      setStatus('Transcript ready. Review Your command, then choose Apply to next field.');
     } catch (error) { setStatus(error.message); }
   }
   function fillField(el, text) {
+    el.focus();
     const prototype = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(el, text);
-    el.dispatchEvent(new Event('input', {bubbles:true}));
+    el.dispatchEvent(new InputEvent('input', {bubbles:true, composed:true, inputType:'insertText', data:text}));
     el.dispatchEvent(new Event('change', {bubbles:true}));
   }
   const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -307,27 +403,39 @@
     const current = ++revision;
     const {step} = plan;
     try {
-      const el = resolve(fields(), step.target);
+      if (step.picked && !fields().includes(step.original)) throw Error('The selected text box closed. Reopen it, then choose Run command to reuse your transcript.');
+      const el = step.picked ? step.original : resolve(fields(), step.target);
       if (norm(label(el)) !== step.originalLabel) {
         throw new Error(local('The target changed. Review a fresh plan.', 'लक्ष्य बदल गया। नई योजना की समीक्षा करें।'));
       }
-      const recovered = el !== step.original;
+      if (step.picked && el.value !== step.oldValue) throw Error('The selected field changed. Review the command again.');
+      if (!step.picked && el === prompted && el.value) {
+        guide(local('This field already has a value.', 'यह फ़ील्ड पहले ही भर गई है।', 'ಈ ಕ್ಷೇತ್ರದಲ್ಲಿ ಈಗಾಗಲೇ ಮೌಲ್ಯವಿದೆ.'));
+        return;
+      }
       fillField(el, step.value);
       await wait(50);
       if (current !== revision) return;
-      const fresh = resolve(fields(), step.target);
-      if (location.href !== plan.url || fresh.value !== step.value) {
+      const fresh = step.picked ? step.original : resolve(fields(), step.target);
+      if (!fresh.isConnected || location.href !== plan.url || fresh.value !== step.value) {
         throw new Error(local('The input did not keep the requested value.', 'फ़ील्ड में मान की पुष्टि नहीं हुई।'));
       }
-      setStatus((recovered ? local('Recovered the moved control by its label.\n', 'बदले हुए नियंत्रण को नाम से फिर खोजा।\n') : '') +
-        local('Verified on the page:\n', 'पेज पर पुष्टि हुई:\n') + label(fresh) + ' = ' + fresh.value);
+      selectedInput = null;
+      if (fresh.matches('[role=combobox],[aria-autocomplete],[aria-controls]') || fresh.closest('p-autocomplete,[role=combobox]')) {
+        prompted = null;
+        setStatus(label(fresh) + ' = ' + fresh.value + '\n' + local('Choose the matching suggestion on the website.', 'वेबसाइट पर सही सुझाव चुनें।', 'ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಸರಿಯಾದ ಸಲಹೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.'));
+      } else if (step.picked) {
+        prompted = null;
+        setStatus(step.target + ' = ' + fresh.value);
+      } else guide(local('Entered ', 'दर्ज किया: ', 'ನಮೂದಿಸಲಾಗಿದೆ: ') + label(fresh) + ' = ' + fresh.value);
     } catch (error) {
       if (current === revision) setStatus(error.message);
     }
   }
   function listen() {
     if (recognition) { stopListening(); return; }
-    reset();
+    stopListening();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
     if (!grammar()) { examples(); return; }
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech) {
@@ -342,6 +450,7 @@
     active.onresult = event => {
       if (recognition !== active) return;
       const transcript = event.results[event.resultIndex][0].transcript;
+      stopListening();
       $('#cmd').value = transcript;
       run(transcript);
     };
@@ -367,7 +476,14 @@
   }
   function languageChanged() {
     reset();
-    host.lang = hi() ? 'hi' : 'en';
+    host.lang = locale();
+    if (document.querySelector('meta[name="echo-practice"]')) {
+      document.querySelectorAll('[data-en][data-hi][data-kn]').forEach(el => {
+        el.textContent = local(el.dataset.en, el.dataset.hi, el.dataset.kn);
+      });
+      document.documentElement.lang = locale();
+      document.title = document.querySelector('h1').textContent;
+    }
     $('.custom').hidden = languageSelect.value !== 'custom';
     for (const [id, english, hindi] of [
       ['lang-label', 'Language', 'भाषा'], ['sound-label', 'Read replies', 'जवाब सुनें'],
@@ -382,18 +498,94 @@
     setStatus(local('Ready for a command.', 'आदेश के लिए तैयार।'));
   }
   $('.orb').addEventListener('click', open);
-  $('#close').addEventListener('click', close);
-  $('#cmd').addEventListener('input', () => {
-    if (pending) {
-      reset();
-      setStatus(local('Command edited. Run it to review a new plan.', 'आदेश बदला है। नई योजना देखने के लिए इसे चलाएँ।'));
-    }
+  $('#pick').addEventListener('click', () => {
+    const text = clean($('#cmd').value).replace(/[.!?।]+$/, '');
+    reset();
+    if (!text) { setStatus('Speak or type the value first.'); return; }
+    placement = {text, url:location.href, expires:Date.now()+60000};
+    setStatus('Click the editable website field to apply “' + text + '”. Press Escape to cancel.');
   });
+  $('#cmd').addEventListener('input', () => { placement = null; });
+  document.addEventListener('click', event => {
+    if (!placement || !event.isTrusted || event.composedPath().includes(host)) return;
+    const plan = placement;
+    if (location.href !== plan.url || Date.now() > plan.expires) {
+      placement = null;
+      setStatus('Field selection expired. Choose Apply to next field again.');
+      return;
+    }
+    const target = event.composedPath().find(el => el?.matches?.(inputSelector)) || event.target.closest?.('label')?.control;
+    if (!target || !fields().includes(target)) {
+      setStatus('Click inside the editable text box. Your transcript is ready.');
+      return;
+    }
+    placement = null;
+    try {
+      const step = fieldStep(label(target) || 'Selected field', plan.text, target);
+      pending = {...plan, step};
+      approve();
+    } catch (error) { setStatus(error.message); }
+  }, true);
+  if (globalThis.chrome?.runtime?.id) {
+    $('#separate').hidden = false;
+    $('#separate').onclick = async () => {
+      reset();
+      try {
+        const response = await chrome.runtime.sendMessage({type:'echo-open-recorder',language:locale()});
+        if (!response?.ok) throw Error('Could not open the recording window.');
+      } catch (err) { setStatus(err.message); }
+    };
+    chrome.runtime.onMessage.addListener((message, sender, reply) => {
+      if (sender.id !== chrome.runtime.id || message?.type !== 'echo-transcript' || !opened) return;
+      reset();
+      $('#cmd').value = message.text;
+      setStatus('Heard: ' + message.text + ' Review the text, then choose Apply to next field.');
+      reply({ok:true});
+    });
+  }
+  $('#desktop').addEventListener('click', () => {
+    stopListening();
+    window.speechSynthesis?.cancel();
+    $('#cmd').focus();
+    $('#cmd').select();
+    $('.status').textContent = local(
+      'Hold your Wispr Flow shortcut (Windows default: Ctrl + Win), speak, then release. Or use Windows + H. Review the text and press Enter.',
+      'Wispr Flow का शॉर्टकट दबाकर बोलें और छोड़ें, या Windows + H दबाएँ। लिखे हुए शब्द जाँचें और Enter दबाएँ।',
+      'Wispr Flow ಶಾರ್ಟ್‌ಕಟ್ ಒತ್ತಿ ಮಾತನಾಡಿ, ನಂತರ ಬಿಡಿ. ಅಥವಾ Windows + H ಒತ್ತಿ. ಪಠ್ಯ ಪರಿಶೀಲಿಸಿ Enter ಒತ್ತಿ.');
+  });
+  $('#close').addEventListener('click', close);
   $('form').addEventListener('submit', event => { event.preventDefault(); run($('#cmd').value); });
   $('#read').addEventListener('click', () => run('read page'));
   $('#help').addEventListener('click', () => { reset(); examples(); });
-  $('#mic').addEventListener('click', listen);
-  $('#lang').addEventListener('change', () => { languageChanged(); examples(); });
+  $('#mic').addEventListener('click', async () => {
+    if (typeof dictateLocally !== 'function') { listen(); return; }
+    if (wisprRequest) { finishRecording?.(); return; }
+    const request = new AbortController();
+    wisprRequest = request;
+    window.speechSynthesis?.cancel();
+    $('.status').textContent = 'Allow microphone access to record your answer.';
+    try {
+      const result = await dictateLocally(request.signal, stop => {
+        finishRecording = stop;
+        $('#mic').textContent = stop ? 'Finish dictation' : 'Transcribing…';
+        $('.status').textContent = stop ? 'Listening. Speak now, then select Finish dictation.' : 'Transcribing on your computer…';
+      }, locale());
+      request.signal.throwIfAborted();
+      $('#cmd').value = result.text;
+      const code = result.detected_language + '-IN';
+      if (!pending && locales.has(code) && locale() !== code) {
+        languageSelect.value = code;
+        languageChanged();
+      }
+      run(result.text);
+    } catch (error) {
+      if (!request.signal.aborted) setStatus(error.name === 'NotAllowedError' ? 'Microphone access was denied. Allow microphone access for this tab in the browser’s site settings, then try Speak again.' : error.message);
+    } finally {
+      if (wisprRequest === request) { wisprRequest = null; finishRecording = null; }
+      if (!wisprRequest) $('#mic').textContent = 'Speak';
+    }
+  });
+  $('#lang').addEventListener('change', () => { languageChanged(); guide(); });
   $('#apply-custom').addEventListener('click', applyCustom);
   $('#stop').addEventListener('click', cancel);
   $('#cancel').addEventListener('click', cancel);
@@ -406,6 +598,8 @@
   },true);
   window.addEventListener('pagehide', reset);
   globalThis.__echoOpenAssistant = open;
+  $('#speak').checked = true;
   languageChanged();
-  open();
+  const start = document.querySelector('meta[name="echo-practice"]') && document.getElementById('start-echo');
+  if (start) { start.addEventListener('click', open); } else open();
 })();

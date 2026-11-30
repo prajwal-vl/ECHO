@@ -1,0 +1,38 @@
+server {
+    listen 80 default_server;
+    server_name localhost;
+    root /usr/share/nginx/html;
+    location = /api/local-speech {
+        if ($http_origin !~ "^(http://(localhost|127\.0\.0\.1):3000|chrome-extension://jakedmnbcneejkemlneajiffhhpmniho)$") { return 403; }
+        if ($request_method != POST) { return 405; }
+        client_max_body_size 2m;
+        resolver 127.0.0.11 valid=10s;
+        set $recognizer speech:8080;
+        proxy_pass http://$recognizer/inference;
+    }
+    location = /api/voice-ready {
+        set $api_key "${WISPR_API_KEY}";
+        if ($api_key = "") { return 503; }
+        return 204;
+    }
+    location = /api/dictate {
+        default_type application/json;
+        if ($host !~ ^(localhost|127\.0\.0\.1)$) { return 403; }
+        if ($http_origin !~ ^http://(localhost|127\.0\.0\.1):3000$) { return 403; }
+        if ($request_method != POST) { return 405; }
+        set $api_key "${WISPR_API_KEY}";
+        if ($api_key = "") { return 503 '{"error":"Set WISPR_API_KEY in the local .env file and restart Compose."}'; }
+        client_max_body_size 2m;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_pass_request_headers off;
+        proxy_set_header Host platform-api.wisprflow.ai;
+        proxy_set_header Authorization "Bearer $api_key";
+        proxy_set_header Content-Type application/json;
+        resolver 127.0.0.11 valid=60s;
+        set $wispr_host platform-api.wisprflow.ai;
+        proxy_ssl_name platform-api.wisprflow.ai;
+        proxy_pass https://$wispr_host/api/v1/dash/api;
+    }
+}
